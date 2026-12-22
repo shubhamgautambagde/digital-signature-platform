@@ -1,0 +1,133 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SignTrail — Digital Signature Platform Demo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0a1120;color:#eef2ff}
+a{color:#7dd3fc}.hero{padding:34px 20px 18px;text-align:center;background:radial-gradient(900px 420px at 50% -10%,#0ea5e966,transparent),radial-gradient(700px 380px at 85% 0,#7c3aed55,transparent)}
+.hero h1{font-size:clamp(30px,5vw,52px);margin:6px 0;background:linear-gradient(90deg,#fff,#7dd3fc,#a7f3d0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:#b8c2e0;max-width:800px;margin:8px auto}.badge{display:inline-block;padding:5px 12px;border:1px solid #ffffff33;border-radius:999px;background:#ffffff14;font-size:13px}
+.warn{max-width:1000px;margin:14px auto 0;background:#f59e0b22;border:1px solid #f59e0b88;border-radius:14px;padding:13px 16px;color:#fde68a;text-align:left}
+.wrap{max-width:1180px;margin:0 auto;padding:18px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,#ffffff12,#ffffff08);border:1px solid #ffffff22;border-radius:18px;padding:18px;box-shadow:0 18px 50px #0008;margin-bottom:16px}
+button{background:linear-gradient(135deg,#0284c7,#059669);color:#fff;border:0;border-radius:11px;padding:9px 13px;cursor:pointer;font-weight:650;margin:3px}
+button.alt{background:#ffffff1c;border:1px solid #ffffff2e}button.danger{background:linear-gradient(135deg,#dc2626,#991b1b)}button:hover{filter:brightness(1.15)}
+input,select,textarea{background:#0f1730;color:#fff;border:1px solid #ffffff33;border-radius:10px;padding:9px;width:100%;margin:4px 0 10px}
+label{font-size:13px;color:#c7d2fe}.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.muted{color:#a5b4d4;font-size:13px}.ok{color:#6ee7b7}.bad{color:#fca5a5}
+.tag{padding:2px 9px;border-radius:999px;background:#ffffff1e;font-size:12px}canvas#pad{background:#fff;border-radius:12px;width:100%;height:170px;touch-action:none;cursor:crosshair}
+.doc{background:#fff;color:#111827;border-radius:12px;padding:18px;white-space:pre-wrap;min-height:150px}.audit{font-family:ui-monospace,monospace;font-size:12px;word-break:break-all}
+.price{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}.price b{font-size:28px}ul{padding-left:18px;color:#cbd5f5}
+.toast{position:fixed;right:16px;bottom:16px;background:#111c38;border:1px solid #ffffff33;padding:12px 16px;border-radius:12px;display:none;max-width:90vw;z-index:9}
+footer{text-align:center;color:#8fa0c4;padding:26px}img.sig{max-width:100%;background:#fff;border-radius:10px}
+</style></head><body>
+<header class="hero"><span class="badge">✦ Interactive browser demo · Sample data only</span>
+<h1>✍️ SignTrail Signature Platform</h1><p>Send a document, collect a simple electronic signature, and keep a tamper-evident, hash-chained audit trail. This demo runs fully in your browser; the full PHP app stores envelopes privately on your server.</p>
+<div class="warn"><b>⚠️ Legal status:</b> this is a <b>simple electronic signature</b> workflow. It is <b>not</b> a certified Digital Signature Certificate (DSC), <b>not</b> Aadhaar eSign, and <b>not</b> a qualified e-signature. No licensed e-sign provider is connected and no claim of legal enforceability is made. Signatures are packaged with a completion certificate — they are not embedded into the original document.</div></header>
+<main class="wrap"><div class="grid">
+<section class="card"><h2>📨 1 · Create an envelope (sender)</h2>
+<label>Envelope title<input id="title" value="Service Agreement — Sample"></label>
+<label>Document text (demo document; the full app accepts PDF/PNG/JPG/TXT uploads)<textarea id="docText" rows="6">SERVICE AGREEMENT (SAMPLE)
+
+This sample agreement is between Pixelio (the provider) and the client named below. The provider will design and deliver a business website as discussed. Payment terms, delivery timeline, and support are as agreed in writing.
+
+By signing, the signer confirms they have read and agree to this sample document.</textarea></label>
+<label>Signer full name<input id="signerName" value="Asha Sample"></label>
+<label>Signer email (label only — email sending is NOT connected)<input id="signerEmail" value="asha@example.com"></label>
+<label>Signing order<select id="order"><option>Sequential</option><option>Parallel</option></select></label>
+<label>Expires in (days)<input id="expiry" type="number" value="7" min="1" max="90"></label>
+<button id="create">Create envelope &amp; invite link</button>
+<p class="muted" id="inviteOut"></p><div id="envelopes"></div></section>
+<section class="card"><h2>🖊️ 2 · Sign (signer view)</h2>
+<div class="doc" id="docView">Create an envelope on the left, then sign it here — exactly as the invited signer would see it.</div>
+<label style="display:block;margin-top:12px"><input type="checkbox" id="consent" style="width:auto"> I agree to sign this document electronically and understand this is a simple electronic signature, not a certified DSC / Aadhaar eSign. <span class="muted">(consent v1, recorded in the audit trail)</span></label>
+<label>Type your full name (must match the invite)<input id="typedName" placeholder="Asha Sample"></label>
+<div class="row"><button class="alt" data-mode="draw">✏️ Draw</button><button class="alt" data-mode="type">⌨️ Type</button><button class="alt" data-mode="upload">⬆ Upload image</button>
+<button class="alt" id="clearPad">Clear</button></div>
+<canvas id="pad" width="640" height="220"></canvas>
+<label id="typeWrap" style="display:none">Typed signature<input id="typedSig" value="Asha Sample"></label>
+<label id="upWrap" style="display:none">Signature image (JPG/PNG)<input type="file" id="sigFile" accept="image/*"></label>
+<p class="muted">OTP / Aadhaar identity verification: <b>NOT connected</b> — never faked.</p>
+<div class="row"><button id="sign">✅ Sign document</button><button class="danger" id="decline">Decline</button>
+<input id="declineReason" placeholder="Decline reason (optional)" style="width:220px"></div>
+<div id="signResult"></div></section></div>
+<section class="card"><h2>🔗 3 · Audit trail &amp; verification</h2>
+<p class="muted">Every event is SHA-256 hash-chained to the previous one (genesis = document hash). Edit anything and verification fails.</p>
+<div class="audit" id="audit">No envelope yet.</div>
+<div class="row" style="margin-top:10px"><button class="alt" id="verifyChain">Verify hash chain</button>
+<button class="alt" id="cert">⬇ Completion certificate (.txt)</button><button class="alt" id="pkg">⬇ Signed package (JSON)</button>
+<button class="alt" id="tamper">🧪 Tamper test (edit audit)</button></div>
+<p id="verifyOut"></p>
+<h3>Public verification</h3><div class="row"><input id="vId" placeholder="Envelope ID" style="width:220px"><input id="vHash" placeholder="Document SHA-256" style="width:340px"><button class="alt" id="pubVerify">Verify publicly</button></div>
+<p id="pubOut" class="muted"></p></section>
+<section class="price">
+<div class="card"><h3>Free (sample)</h3><b>₹0</b>/month<ul><li>5 envelopes/month</li><li>Hash-chained audit trail</li></ul></div>
+<div class="card"><h3>Team (sample)</h3><b>₹999</b>/month<ul><li>100 envelopes/month</li><li>Sequential + parallel order</li></ul></div>
+<div class="card"><h3>Business (sample)</h3><b>₹2,999</b>/month<ul><li>500 envelopes/month</li><li>Admin moderation</li></ul></div>
+</section><p class="muted">Sample pricing — no payment gateway is connected; an admin assigns plans.</p>
+<div id="selftest" class="muted"></div></main>
+<footer>Built by Shubham Bagde · Demo envelopes stay in your browser</footer><div class="toast" id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);let env=null,mode='draw',uploadedSig='';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(s){const t=$('toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',3400)}
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function addEvent(type,detail){const prev=env.events.length?env.events[env.events.length-1].hash:env.docHash;
+ const at=new Date().toISOString();const hash=await sha(prev+'|'+type+'|'+detail+'|'+at);env.events.push({type,detail,at,prev,hash});renderAudit();save()}
+function save(){if(env)localStorage.setItem('signtrail-demo-env',JSON.stringify(env))}
+function renderAudit(){if(!env)return;$('audit').innerHTML=env.events.map((e,i)=>'#'+(i+1)+' <b>'+esc(e.type)+'</b> · '+esc(e.at)+'<br>'+esc(e.detail)+'<br>hash '+e.hash.slice(0,32)+'… ← prev '+e.prev.slice(0,16)+'…').join('<hr style="border-color:#ffffff22">')}
+function renderEnv(){if(!env)return;$('docView').textContent=env.doc;$('vId').value=env.id;$('vHash').value=env.docHash;
+ $('envelopes').innerHTML='<h4>Your envelopes (demo)</h4><p><b>'+esc(env.title)+'</b> <span class="tag">'+esc(env.status)+'</span><br><span class="muted">ID '+env.id+' · signer '+esc(env.signerName)+' ('+esc(env.signerEmail)+') · '+esc(env.order)+' · expires in '+env.expiry+' day(s)<br>Document SHA-256: '+env.docHash.slice(0,40)+'…</span></p><div class="row"><button class="alt" id="voidBtn">Void envelope</button><button class="alt" id="regenBtn">Regenerate invite link</button></div>';
+ $('voidBtn').onclick=async()=>{if(env.status==='completed'){toast('Completed envelopes cannot be voided');return}env.status='voided';await addEvent('voided','Voided by sender');renderEnv();toast('Envelope voided')};
+ $('regenBtn').onclick=async()=>{env.token=[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');await addEvent('invited','Invite link regenerated (old link invalid)');showInvite();toast('New invite link generated — the old one no longer works')}}
+function showInvite(){const link=location.href.split('#')[0]+'#sign-'+env.token;
+ $('inviteOut').innerHTML='Invite link (email is NOT connected — copy and share it through your own channel; only its SHA-256 hash is stored in the full app):<br><a href="'+link+'">'+link+'</a> <button class="alt" id="copyInvite">Copy</button>';
+ $('copyInvite').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Invite link copied')}catch(e){toast('Copy the link manually')}}}
+$('create').onclick=async()=>{const doc=$('docText').value.trim();if(!doc||!$('signerName').value.trim()){toast('Document and signer name are required');return}
+ env={id:'ENV-'+Date.now().toString(36).toUpperCase(),title:$('title').value||'Untitled',doc,signerName:$('signerName').value.trim(),signerEmail:$('signerEmail').value.trim(),
+ order:$('order').value,expiry:+$('expiry').value||7,status:'sent',events:[],docHash:await sha(doc),token:[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('')};
+ await addEvent('created','Envelope created by sender');await addEvent('invited','Invite link issued for '+env.signerName);await addEvent('viewed','Signer opened the document (demo)');
+ renderEnv();showInvite();$('signResult').innerHTML='';toast('Envelope created — now sign it on the right')};
+/* signature pad */
+const pad=$('pad'),pc=pad.getContext('2d');pc.lineWidth=3;pc.lineCap='round';pc.strokeStyle='#1e3a8a';let drawing=false,hasInk=false;
+function padPos(e){const r=pad.getBoundingClientRect();return[(e.clientX-r.left)*pad.width/r.width,(e.clientY-r.top)*pad.height/r.height]}
+pad.addEventListener('pointerdown',e=>{if(mode!=='draw')return;drawing=true;hasInk=true;const[x,y]=padPos(e);pc.beginPath();pc.moveTo(x,y);pad.setPointerCapture(e.pointerId)});
+pad.addEventListener('pointermove',e=>{if(!drawing)return;const[x,y]=padPos(e);pc.lineTo(x,y);pc.stroke()});
+pad.addEventListener('pointerup',()=>drawing=false);
+$('clearPad').onclick=()=>{pc.clearRect(0,0,pad.width,pad.height);hasInk=false;uploadedSig='';toast('Signature cleared')};
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;$('typeWrap').style.display=mode==='type'?'block':'none';$('upWrap').style.display=mode==='upload'?'block':'none';pad.style.display=mode==='upload'?'none':'block';if(mode==='type')drawTyped()});
+function drawTyped(){pc.clearRect(0,0,pad.width,pad.height);pc.fillStyle='#1e3a8a';pc.font='italic 54px "Segoe Script",cursive';pc.fillText($('typedSig').value||'Signature',30,130);hasInk=true}
+$('typedSig').oninput=drawTyped;
+$('sigFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{uploadedSig=r.result;hasInk=true;$('signResult').innerHTML='<p class="muted">Uploaded signature:</p><img class="sig" src="'+uploadedSig+'" alt="Uploaded signature">'};r.readAsDataURL(f)};
+$('sign').onclick=async()=>{if(!env){toast('Create an envelope first');return}
+ if(env.status!=='sent'){toast('This envelope is '+env.status+' and cannot be signed');return}
+ if(!$('consent').checked){toast('Please tick the consent checkbox first');return}
+ if($('typedName').value.trim().toLowerCase()!==env.signerName.toLowerCase()){toast('Typed name must match the invite: '+env.signerName);return}
+ if(!hasInk){toast('Draw, type, or upload your signature first');return}
+ await addEvent('consented','Consent v1 accepted by '+env.signerName);
+ const sigImg=mode==='upload'?uploadedSig:pad.toDataURL('image/png');
+ await addEvent('signed','Signed by '+env.signerName+' via '+mode+' signature');
+ env.status='completed';env.sigImg=sigImg;await addEvent('completed','All signers completed; certificate issued');renderEnv();
+ $('signResult').innerHTML='<p class="ok"><b>✅ Signed and completed.</b> Download the certificate and package below. Remember: simple electronic signature only — not a certified DSC / Aadhaar eSign.</p><img class="sig" src="'+sigImg+'" alt="Signature">';
+ toast('Document signed')};
+$('decline').onclick=async()=>{if(!env||env.status!=='sent'){toast('Nothing to decline');return}env.status='declined';
+ await addEvent('declined','Declined by signer'+($('declineReason').value?': '+$('declineReason').value:''));renderEnv();toast('Envelope declined')};
+async function verify(){if(!env)return false;let prev=env.docHash;
+ for(const e of env.events){if(e.prev!==prev)return false;const h=await sha(e.prev+'|'+e.type+'|'+e.detail+'|'+e.at);if(h!==e.hash)return false;prev=e.hash}
+ return (await sha(env.doc))===env.docHash}
+$('verifyChain').onclick=async()=>{if(!env){toast('Create an envelope first');return}const ok=await verify();
+ $('verifyOut').innerHTML=ok?'<span class="ok"><b>✅ Chain valid.</b> Document hash and every audit event check out.</span>':'<span class="bad"><b>❌ Verification failed.</b> Something was tampered with.</span>'};
+$('tamper').onclick=()=>{if(!env||!env.events.length){toast('Create an envelope first');return}env.events[0].detail+=' (edited)';renderAudit();$('verifyOut').innerHTML='<span class="muted">Audit detail edited — now click “Verify hash chain”.</span>'};
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type||'text/plain'}));a.download=name;a.click()}
+$('cert').onclick=()=>{if(!env){toast('Create an envelope first');return}
+ download('completion-certificate.txt','COMPLETION CERTIFICATE (DEMO)\n================================\nEnvelope: '+env.id+'\nTitle: '+env.title+'\nStatus: '+env.status+'\nSigner: '+env.signerName+' <'+env.signerEmail+'>\nDocument SHA-256: '+env.docHash+'\n\nAudit trail:\n'+env.events.map(e=>'- '+e.at+'  '+e.type+'  '+e.detail+'  ['+e.hash+']').join('\n')+'\n\nLEGAL STATUS: Simple electronic signature only. NOT a certified DSC, NOT Aadhaar eSign, NOT a qualified e-signature. No licensed e-sign provider was connected. The original document is not cryptographically signed or embedded.\n')};
+$('pkg').onclick=()=>{if(!env){toast('Create an envelope first');return}
+ download('signed-package.json',JSON.stringify({legalStatus:'Simple electronic signature only — not DSC/Aadhaar eSign/qualified e-signature',envelope:env.id,title:env.title,status:env.status,document:env.doc,documentSha256:env.docHash,signer:{name:env.signerName,email:env.signerEmail},signatureImage:env.sigImg||null,auditTrail:env.events},null,2),'application/json')};
+$('pubVerify').onclick=()=>{if(env&&$('vId').value.trim()===env.id&&$('vHash').value.trim()===env.docHash)
+ $('pubOut').innerHTML='<span class="ok">✅ Envelope found. Status: <b>'+esc(env.status)+'</b>. Document hash matches. (The document itself is never exposed here.)</span>';
+ else $('pubOut').innerHTML='<span class="bad">❌ No envelope matches that ID + document hash.</span>'};
+try{const saved=JSON.parse(localStorage.getItem('signtrail-demo-env')||'null');if(saved){env=saved;renderEnv();renderAudit();showInvite()}}catch(e){}
+if(location.search.includes('selftest')){(async()=>{const out=[];const assert=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);
+ await $('create').onclick();assert('envelope created',!!env&&env.events.length===3);
+ $('consent').checked=true;$('typedName').value=env.signerName;mode='type';drawTyped();await $('sign').onclick();
+ assert('signed+completed',env.status==='completed');assert('chain verifies',await verify());
+ env.events[0].detail+='x';assert('tamper detected',!(await verify()));
+ document.title='SELFTEST '+(out.every(s=>s.startsWith('PASS'))?'PASS':'FAIL');$('selftest').textContent='SELFTEST '+out.join(' | ')})()}
+</script></body></html>
